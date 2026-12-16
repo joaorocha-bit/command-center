@@ -100,10 +100,14 @@ class DecisionResult:
 
 @dataclass
 class DashboardState:
-    example: bool
     metas: Dict[str, Tuple[Optional[float], Optional[float]]]
     monthly: List[MonthlyRecord] = field(default_factory=list)
     boarding: List[BoardingRecord] = field(default_factory=list)
+
+    def has_any_data(self) -> bool:
+        has_m = any(r.has_kpi_data() for r in self.monthly)
+        has_b = any(b.p90 is not None or b.n is not None for b in self.boarding)
+        return has_m or has_b
 
 
 def default_metas() -> Dict[str, Tuple[Optional[float], Optional[float]]]:
@@ -119,35 +123,13 @@ def default_metas() -> Dict[str, Tuple[Optional[float], Optional[float]]]:
     }
 
 
-def sample_state() -> DashboardState:
-    raw_monthly = {
-        "tr": [36, 35, 37, 34, 33, 31, 32, 31, 32, 33],
-        "rr": [62, 60, 64, 58, 57, 59, 61, 63, 67, 71],
-        "tt": [104, 101, 106, 98, 96, 95, 98, 100, 106, 112],
-        "tmp": [4.3, 4.2, 4.4, 4.2, 4.1, 4.0, 4.1, 4.1, 4.2, 4.4],
-        "giro": [6.1, 5.8, 6.3, 6.4, 6.5, 6.6, 6.5, 6.4, 6.3, 6.2],
-        "a13": [22, 23, 24, 26, 27, 28, 27, 26, 25, 24],
-        "a1h": [52, 53, 55, 56, 58, 60, 59, 58, 57, 58],
-        "occ": [84, 82, 86, 85, 87, 86, 87, 89, 88, 88],
-        "sol": [1480, 1390, 1520, 1470, 1530, 1490, 1560, 1580, 1540, 1610],
-        "sai": [1710, 1590, 1730, 1700, 1760, 1720, 1780, 1790, 1750, 1800],
-    }
-    monthly = [MonthlyRecord(month_index=i) for i in range(12)]
-    for i in range(10):
-        for key, values in raw_monthly.items():
-            setattr(monthly[i], key, float(values[i]))
-
-    boarding = [
-        BoardingRecord("Emergência Adulto", 14, 3.1, 3.8, 7.2, 6, 4, "Falta de leito de internação"),
-        BoardingRecord("Emergência Pediátrica", 5, 1.8, 2.2, 4.0, 1, 4, "Aguardando vaga pediátrica"),
-        BoardingRecord("Emergência Obstétrica", 2, 1.2, 1.5, 2.6, 0, 3, "Aguardando leito de puerpério"),
-        BoardingRecord("Centro de Recuperação", 6, 2.4, 2.9, 5.1, 2, 4, "Leito de UTI indisponível"),
-        BoardingRecord("Centro Obstétrico", 3, 1.5, 1.9, 3.2, 0, 4, "Preparo da sala / equipe"),
-        BoardingRecord("CTIA / CTI Adulto", 4, 5.5, 6.1, 11.8, 3, 8, "Alta da UTI aguardando vaga"),
-        BoardingRecord("UTI Pediátrica", 1, 2.0, 2.0, 2.0, 0, 6, "—"),
-        BoardingRecord("Unidades de Internação", 9, 4.2, 5.0, 8.3, 4, 6, "Alta tardia / higienização do leito"),
-    ]
-    return DashboardState(example=True, metas=default_metas(), monthly=monthly, boarding=boarding)
+def empty_state() -> DashboardState:
+    """Retorna uma estrutura limpa, sem nenhum dado fictício ou de teste."""
+    return DashboardState(
+        metas=default_metas(),
+        monthly=[MonthlyRecord(month_index=i) for i in range(12)],
+        boarding=[],
+    )
 
 
 def fmt_br(val: Optional[float], decimals: int = 0) -> str:
@@ -201,7 +183,7 @@ def evaluate_decisions(state: DashboardState, month_idx: int) -> List[DecisionRe
     valid_b = [b for b in state.boarding if b.p90 is not None]
     over_b = [b for b in valid_b if b.sla is not None and b.p90 is not None and b.p90 > b.sla]
     if not valid_b:
-        st_b, ev_b = "none", "Preencha ou importe o boarding por área."
+        st_b, ev_b = "none", "Importe a planilha de boarding por área para ativar este indicador."
     elif over_b:
         st_b = "crit"
         ev_b = "; ".join(f"{b.area} (P90 {fmt_br(b.p90, 1)} h; SLA {fmt_br(b.sla, 0)} h)" for b in over_b) + "."
