@@ -1,0 +1,231 @@
+{
+  "version": 2,
+  "last_updated": "16/12/2026 13:46:03",
+  "source_filename": "internacoes.xlsx",
+  "monthly_mapping": {
+    "month": "Internação.Mês Ano",
+    "tr": "Tempo Entre Alta Médica e Alta Hospitalar (Avg)",
+    "rr": "Idade no Atendimento (inteiro não arredondado)",
+    "tt": "Internação.Mês Ano",
+    "tmp": "Tempo de Internação (Avg)",
+    "giro": "— Não mapear —",
+    "a13": "Alta?",
+    "a1h": "Tempo Entre Alta Médica e Alta Hospitalar (Avg)",
+    "occ": "— Não mapear —",
+    "sol": "Atendimento",
+    "sai": "Qtde Altas com Tempo Entre Alta Médica e Hospitalar > 2Hrs",
+    "obs": "— Não mapear —"
+  },
+  "monthly_sheet": "Sheet1",
+  "monthly_header_row": 0,
+  "boarding_mapping": {},
+  "boarding_sheet": null,
+  "boarding_header_row": 0,
+  "state": {
+    "metas": {
+      "tr": [
+        null,
+        30.0
+      ],
+      "rr": [
+        null,
+        60.0
+      ],
+      "tt": [
+        null,
+        120.0
+      ],
+      "tmp": [
+        null,
+        4.5
+      ],
+      "giro": [
+        6.5,
+        null
+      ],
+      "a13": [
+        30.0,
+        null
+      ],
+      "a1h": [
+        60.0,
+        null
+      ],
+      "occ": [
+        80.0,
+        90.0
+      ]
+    },
+    "monthly": [
+      {
+        "month_index": 0,
+        "tr": null,
+        "rr": null,
+        "tt": null,
+        "tmp": null,
+        "giro": null,
+        "a13": null,
+        "a1h": null,
+        "occ": null,
+        "sol": null,
+        "sai": null,
+        "obs": ""
+      },
+      {
+        "month_index": 1,
+        "tr": null,
+        "rr": null,
+        "tt": null,
+        "tmp": null,
+        "giro": null,
+        "a13": null,
+        "a1h": null,
+        "occ": null,
+        "sol": null,
+        "sai": null,
+        "obs": ""
+      },
+      {
+        "month_index": 2,
+        "tr": null,
+        "rr": null,
+        "tt": null,
+        "tmp": null,
+        "giro": null,
+        "a13": null,
+        "a1h": null,
+        "occ": null,
+        "sol": null,
+        "sai": null,
+        "obs": ""
+      },
+      {
+        "month_index": 3,
+        "tr": null,
+        "rr": null,
+        "tt": null,
+        "tmp": null,
+        "giro": null,
+        "a13": null,
+        "a1h": null,
+        "occ": null,
+        "sol": null,
+        "sai": null,
+        "obs": ""
+      },
+      {
+        "month_index": 4,
+        "tr": null,
+        "rr": null,
+        "tt": null,
+        "tmp": null,
+        "giro": null,
+        "a13": null,
+        "a1h": null,
+        "occ": null,
+        "sol": null,
+        "sai": null,
+        "obs": ""
+      },
+      {
+        "month_index": 5,
+        "tr": null,
+        "rr": null,
+        "tt": null,
+        "tmp": null,
+        "giro": null,
+        "a13": null,
+        "a1h": null,
+        "occ": null,
+        "sol": null,
+        "sai": null,
+        "obs": ""
+      },
+      {
+        "month_index": 6,
+        "tr": null,
+        "rr": null,
+        "tt": null,
+        "tmp": null,
+        "giro": null,
+        "a13": null,
+        "a1h": null,
+        "occ": null,
+        "sol": null,
+        "sai": null,
+        "obs": ""
+      },
+      {
+        "month_index": 7,
+        "tr": null,
+        "rr": null,
+        "tt": null,
+        "tmp": null,
+        "giro": null,
+        "a13": null,
+        "a1h": null,
+        "occ": null,
+        "sol": null,
+        "sai": null,
+        "obs": ""
+      },
+      {
+        "month_index": 8,
+        "tr": null,
+        "rr": null,
+        "tt": null,
+        "tmp": null,
+        "giro": null,
+        "a13": null,
+        "a1h": null,
+        "occ": null,
+        "sol": null,
+        "sai": null,
+        "obs": ""
+      },
+      {
+        "month_index": 9,
+        "tr": null,
+        "rr": null,
+        "tt": null,
+        "tmp": null,
+        "giro": null,
+        "a13": null,
+        "a1h": null,
+        "occ": null,
+        "sol": null,
+        "sai": null,
+        "obs": ""
+      },
+      {
+        "month_index": 10,
+        "tr": null,
+        "rr": null,
+        "tt": null,
+        "tmp": null,
+        "giro": null,
+        "a13": null,
+        "a1h": null,
+        "occ": null,
+        "sol": null,
+        "sai": null,
+        "obs": ""
+      },
+      {
+        "month_index": 11,
+        "tr": 113.0,
+        "rr": 68278.4,
+        "tt": null,
+        "tmp": 2.8,
+        "giro": null,
+        "a13": null,
+        "a1h": 67.6,
+        "occ": null,
+        "sol": 18350346780.0,
+        "sai": 186.0,
+        "obs": ""
+      }
+    ],
+    "boarding": []
+  }
+}
