@@ -34,6 +34,7 @@ from storage import (
     StorageError,
     clear_storage,
     deserialize_bundle,
+    is_github_sync_enabled,
     load_bundle,
     resolve_column_index,
     save_bundle,
@@ -81,11 +82,13 @@ def init_bundle() -> PersistedBundle:
     return st.session_state.cc_bundle
 
 
-def persist_now(bundle: PersistedBundle) -> None:
+def persist_now(bundle: PersistedBundle) -> bool:
     try:
         save_bundle(bundle)
+        return True
     except StorageError as err:
-        st.warning(f"Dados atualizados na tela, mas houve aviso ao salvar em disco: {err}")
+        st.error(f"Erro ao salvar dados permanentemente: {err}")
+        return False
 
 
 def get_available_months(state: DashboardState) -> List[int]:
@@ -255,7 +258,7 @@ def render_painel(state: DashboardState, month_idx: int) -> None:
                 ])
                 st.dataframe(df_b, use_container_width=True, hide_index=True)
         else:
-            st.info("Sem dados de boarding carregados.")
+            st.info("Nenhum dado de boarding importado. Carregue na aba **Dados & Importação**.")
 
     st.divider()
 
@@ -275,79 +278,85 @@ def render_painel(state: DashboardState, month_idx: int) -> None:
 
 
 def _render_saved_mapping_summary(bundle: PersistedBundle) -> None:
-    """Exibe o mapeamento salvo mesmo antes de um novo upload."""
+    """Exibe permanentemente as últimas colunas salvas pelo usuário."""
     has_m = any(v != NONE_OPTION for v in bundle.monthly_mapping.values())
     has_b = any(v != NONE_OPTION for v in bundle.boarding_mapping.values())
-    if not has_m and not has_b and not bundle.last_updated:
-        return
 
-    with st.expander("Configuração salva atualmente (persiste ao atualizar a página)", expanded=False):
+    with st.expander("Configuração de colunas salva atualmente", expanded=True):
         if bundle.last_updated:
-            src = f" · Arquivo: `{bundle.source_filename}`" if bundle.source_filename else ""
-            st.caption(f"Último salvamento: **{bundle.last_updated}**{src}")
+            src = f" · Último arquivo: `{bundle.source_filename}`" if bundle.source_filename else ""
+            st.caption(f"Salvo em: **{bundle.last_updated}**{src}")
+        else:
+            st.caption("Nenhuma importação salva ainda. Assim que você aplicar sua planilha, o mapeamento ficará gravado aqui.")
 
         c1, c2 = st.columns(2)
         with c1:
-            st.markdown("**Colunas salvas — Indicadores Mensais**")
+            st.markdown("**Indicadores Mensais**")
             if has_m:
                 label_map = {k: lbl.split(" (")[0] for k, lbl, _ in MONTHLY_FIELDS_SPEC}
                 rows = [
-                    {"Indicador": label_map.get(k, k), "Coluna Excel": v}
+                    {"Indicador": label_map.get(k, k), "Coluna Excel Salva": v}
                     for k, v in bundle.monthly_mapping.items()
                     if v != NONE_OPTION
                 ]
                 st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
             else:
-                st.caption("Nenhum mapeamento mensal salvo ainda.")
+                st.info("Nenhuma coluna mapeada ainda.")
 
         with c2:
-            st.markdown("**Colunas salvas — Boarding por Área**")
+            st.markdown("**Boarding por Área**")
             if has_b:
                 label_map_b = {k: lbl.split(" (")[0] for k, lbl, _ in BOARDING_FIELDS_SPEC}
                 rows_b = [
-                    {"Campo": label_map_b.get(k, k), "Coluna Excel": v}
+                    {"Campo": label_map_b.get(k, k), "Coluna Excel Salva": v}
                     for k, v in bundle.boarding_mapping.items()
                     if v != NONE_OPTION
                 ]
                 st.dataframe(pd.DataFrame(rows_b), use_container_width=True, hide_index=True)
             else:
-                st.caption("Nenhum mapeamento de boarding salvo ainda.")
+                st.info("Nenhuma coluna mapeada ainda.")
 
 
 def render_mapper_ui(bundle: PersistedBundle) -> None:
     state = bundle.state
-    st.subheader("Importar Excel / CSV com Mapeamento Persistente")
-    st.caption(
-        "Os dados importados e as colunas selecionadas ficam salvos automaticamente mesmo após atualizar a página (F5), "
-        "até você carregar uma nova base ou restaurar o exemplo."
-    )
+    st.subheader("Importar Excel / CSV e Mapeamento de Colunas")
+
+    if is_github_sync_enabled():
+        st.success("Persistência permanente ativa (Disco + Sincronização automática com GitHub).")
+    else:
+        st.info(
+            "Os dados e o mapeamento de colunas ficam salvos em `data/cc360_state.json`. "
+            "Para manter os dados mesmo se o servidor gratuito do Streamlit Cloud reiniciar, configure "
+            "`GITHUB_TOKEN` e `GITHUB_REPO` nos *Secrets* do app ou use o backup `.json` abaixo."
+        )
 
     _render_saved_mapping_summary(bundle)
 
-    # Barra de ações de persistência / backup
     b1, b2, b3 = st.columns([1.2, 1.2, 1.6])
-    if b1.button("Restaurar dados de exemplo", use_container_width=True):
-        st.session_state.cc_bundle = clear_storage()
-        st.rerun()
+    with b1.popover("Limpar dados salvos", use_container_width=True):
+        st.warning("Isso apagará a base importada e as colunas salvas.")
+        if st.button("Confirmar limpeza total", type="primary", use_container_width=True):
+            st.session_state.cc_bundle = clear_storage()
+            st.rerun()
 
     b2.download_button(
-        label="Exportar backup (.json)",
+        label="Baixar backup (.json)",
         data=serialize_bundle(bundle),
-        file_name="command_center_360_backup.json",
+        file_name="command_center_360_dados.json",
         mime="application/json",
         use_container_width=True,
-        help="Salva um arquivo JSON com seus dados, metas e mapeamento de colunas.",
+        help="Baixa um arquivo com seus dados, metas e colunas salvas.",
     )
 
-    with b3.popover("Restaurar backup (.json)", use_container_width=True):
-        backup_file = st.file_uploader("Selecione um backup .json", type=["json"], key="restore_json")
+    with b3.popover("Carregar backup (.json)", use_container_width=True):
+        backup_file = st.file_uploader("Selecione um arquivo .json", type=["json"], key="restore_json")
         if backup_file is not None:
             try:
                 restored = deserialize_bundle(backup_file.getvalue().decode("utf-8"))
-                save_bundle(restored)
-                st.session_state.cc_bundle = restored
-                st.success("Backup restaurado e salvo!")
-                st.rerun()
+                if persist_now(restored):
+                    st.session_state.cc_bundle = restored
+                    st.success("Backup carregado e salvo permanentemente!")
+                    st.rerun()
             except StorageError as err:
                 st.error(str(err))
 
@@ -364,11 +373,15 @@ def render_mapper_ui(bundle: PersistedBundle) -> None:
             file_bytes = up_m.getvalue()
             try:
                 sheets = list_excel_sheets(file_bytes, up_m.name)
+                default_sheet_idx = sheets.index(bundle.monthly_sheet) if bundle.monthly_sheet in sheets else 0
                 c1, c2 = st.columns(2)
-                sheet = c1.selectbox("Aba da planilha", sheets, key="sheet_m")
+                sheet = c1.selectbox("Aba da planilha", sheets, index=default_sheet_idx, key="sheet_m")
                 header_row = c2.number_input(
                     "Linha do cabeçalho (0 = primeira linha)",
-                    min_value=0, max_value=20, value=0, key="hdr_m",
+                    min_value=0,
+                    max_value=20,
+                    value=int(bundle.monthly_header_row),
+                    key="hdr_m",
                 )
                 df = load_dataframe(file_bytes, up_m.name, sheet, int(header_row))
 
@@ -376,7 +389,7 @@ def render_mapper_ui(bundle: PersistedBundle) -> None:
                 st.dataframe(df.head(5), use_container_width=True)
 
                 options = [NONE_OPTION] + list(df.columns)
-                st.write("**Onde está cada informação no seu arquivo?** *(pré-preenchido com sua última seleção salva)*")
+                st.write("**Onde está cada informação no seu arquivo?** *(carregado com suas últimas colunas salvas)*")
                 mapping: Dict[str, str] = {}
                 grid = st.columns(3)
                 for idx, (key, label, hints) in enumerate(MONTHLY_FIELDS_SPEC):
@@ -384,14 +397,23 @@ def render_mapper_ui(bundle: PersistedBundle) -> None:
                     default_idx = resolve_column_index(list(df.columns), saved_col, hints)
                     mapping[key] = grid[idx % 3].selectbox(label, options, index=default_idx, key=f"map_m_{key}")
 
-                if st.button("Aplicar e salvar dados mensais", type="primary"):
+                c_btn1, c_btn2 = st.columns(2)
+                if c_btn1.button("Aplicar e salvar dados mensais", type="primary", use_container_width=True):
                     records, count = build_monthly_from_mapping(df, mapping)
                     state.monthly = records
-                    state.example = False
                     bundle.monthly_mapping = dict(mapping)
+                    bundle.monthly_sheet = sheet
+                    bundle.monthly_header_row = int(header_row)
                     bundle.source_filename = up_m.name
-                    persist_now(bundle)
-                    st.success(f"{count} mês(es) importado(s) e salvos permanentemente! Pode atualizar a página sem perder os dados.")
+                    if persist_now(bundle):
+                        st.success(f"{count} mês(es) importado(s) e salvos permanentemente!")
+
+                if c_btn2.button("Salvar apenas configuração de colunas", use_container_width=True):
+                    bundle.monthly_mapping = dict(mapping)
+                    bundle.monthly_sheet = sheet
+                    bundle.monthly_header_row = int(header_row)
+                    if persist_now(bundle):
+                        st.success("Configuração de colunas salva!")
             except DataImportError as err:
                 st.error(str(err))
 
@@ -406,11 +428,15 @@ def render_mapper_ui(bundle: PersistedBundle) -> None:
             file_bytes = up_b.getvalue()
             try:
                 sheets = list_excel_sheets(file_bytes, up_b.name)
+                default_b_sheet_idx = sheets.index(bundle.boarding_sheet) if bundle.boarding_sheet in sheets else 0
                 c1, c2 = st.columns(2)
-                sheet = c1.selectbox("Aba da planilha", sheets, key="sheet_b")
+                sheet = c1.selectbox("Aba da planilha", sheets, index=default_b_sheet_idx, key="sheet_b")
                 header_row = c2.number_input(
                     "Linha do cabeçalho (0 = primeira linha)",
-                    min_value=0, max_value=20, value=0, key="hdr_b",
+                    min_value=0,
+                    max_value=20,
+                    value=int(bundle.boarding_header_row),
+                    key="hdr_b",
                 )
                 df = load_dataframe(file_bytes, up_b.name, sheet, int(header_row))
 
@@ -424,14 +450,23 @@ def render_mapper_ui(bundle: PersistedBundle) -> None:
                     default_idx = resolve_column_index(list(df.columns), saved_col, hints)
                     mapping_b[key] = grid[idx % 3].selectbox(label, options, index=default_idx, key=f"map_b_{key}")
 
-                if st.button("Aplicar e salvar dados de Boarding", type="primary"):
+                c_b1, c_b2 = st.columns(2)
+                if c_b1.button("Aplicar e salvar dados de Boarding", type="primary", use_container_width=True):
                     b_records, count = build_boarding_from_mapping(df, mapping_b)
                     state.boarding = b_records
-                    state.example = False
                     bundle.boarding_mapping = dict(mapping_b)
+                    bundle.boarding_sheet = sheet
+                    bundle.boarding_header_row = int(header_row)
                     bundle.source_filename = up_b.name
-                    persist_now(bundle)
-                    st.success(f"{count} área(s) importada(s) e salvas permanentemente!")
+                    if persist_now(bundle):
+                        st.success(f"{count} área(s) importada(s) e salvas permanentemente!")
+
+                if c_b2.button("Salvar apenas colunas de Boarding", use_container_width=True):
+                    bundle.boarding_mapping = dict(mapping_b)
+                    bundle.boarding_sheet = sheet
+                    bundle.boarding_header_row = int(header_row)
+                    if persist_now(bundle):
+                        st.success("Configuração de colunas de Boarding salva!")
             except DataImportError as err:
                 st.error(str(err))
 
@@ -455,8 +490,8 @@ def render_mapper_ui(bundle: PersistedBundle) -> None:
                 None if kpi.direction == "min" else new_hi,
             )
         if st.button("Salvar metas", type="primary"):
-            persist_now(bundle)
-            st.success("Metas salvas permanentemente!")
+            if persist_now(bundle):
+                st.success("Metas salvas permanentemente!")
 
 
 def render_dictionary() -> None:
@@ -482,11 +517,11 @@ def main() -> None:
 
     h1, h2 = st.columns([3, 1])
     h1.title("Command Center 360° | Gestão do Fluxo")
-    if state.example:
-        h2.warning("Dados de exemplo — importe na aba Dados")
-    else:
-        info_txt = f"Dados salvos ({bundle.last_updated})" if bundle.last_updated else "Dados importados pelo usuário"
+    if state.has_any_data():
+        info_txt = f"Base salva ({bundle.last_updated})" if bundle.last_updated else "Base carregada"
         h2.success(info_txt)
+    else:
+        h2.info("Aguardando importação de base")
 
     with st.sidebar:
         page = st.radio("Navegação", ["Painel", "Dados & Importação", "Dicionário"])
@@ -503,7 +538,10 @@ def main() -> None:
 
     if page == "Painel":
         if month_idx < 0:
-            st.warning("Nenhum mês com dados. Vá até **Dados & Importação** para carregar sua planilha.")
+            st.info(
+                "Nenhuma base carregada no momento. Acesse **Dados & Importação** no menu lateral "
+                "para subir sua planilha Excel/CSV e mapear as colunas."
+            )
         else:
             render_painel(state, month_idx)
     elif page == "Dados & Importação":
